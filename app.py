@@ -210,4 +210,11 @@ def pocetna():
                 .replace("{top1}", redovi_1)
                 .replace("{top23}", redovi_23)
                 .replace("{broj_ostalo}", str(len(ostalo)))
-                .replace("{ostali}", redovi_o
+                .replace("{ostali}", redovi_o)
+                .replace("{stat_top1}", red_stat(po_klasi.get("TOP1")))
+                .replace("{stat_top23}", red_stat(po_klasi.get("TOP23")))
+                .replace("{zatvoreno}", str(zatvoreno))
+                .replace("{ukupno}", ukupno)
+                .replace("{po_tipu}", redovi_p)
+                .replace("{broj_mec}", str(len(mecevi)))
+                .replace("{mecevi}", "".join(mecevi)))
