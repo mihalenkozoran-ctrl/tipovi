@@ -13,36 +13,65 @@ PAGE = """<!DOCTYPE html>
 <html lang="bs">
 <head>
 <meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Tipovi — zvanicna knjiga</title>
 <style>
- body { font-family: Arial, sans-serif; background: #0f172a; color: #e2e8f0; padding: 20px; }
- h1 { font-size: 22px; }
- h2 { font-size: 18px; margin-top: 30px; color: #4ade80; }
- table { border-collapse: collapse; width: 100%; margin-top: 12px; }
+ body { font-family: Arial, sans-serif; background: #0f172a; color: #e2e8f0; padding: 16px; margin: 0; }
+ h1 { font-size: 20px; }
+ h2 { font-size: 17px; margin-top: 26px; color: #4ade80; }
+ table { border-collapse: collapse; width: 100%; margin-top: 10px; }
  th, td { padding: 8px 10px; text-align: center; border-bottom: 1px solid #1e293b; }
- th { background: #1e293b; font-size: 13px; }
+ th { background: #1e293b; font-size: 12px; }
  td.ime { text-align: left; font-weight: bold; }
  tr:hover { background: #16213b; }
- tr.tip td { background: #14532d; }
  .jac { color: #4ade80; font-weight: bold; }
  .plus { color: #4ade80; font-weight: bold; }
  .minus { color: #f87171; font-weight: bold; }
  .oznaka { background:#16a34a; color:white; padding:2px 8px; border-radius:4px; font-size:12px; }
+ table.t1 td { font-size: 19px; padding: 13px 10px; }
+ table.t1 th { font-size: 13px; }
+ table.t2 td { font-size: 16px; padding: 10px; }
+ .stat td, .stat th { font-size: 12px; padding: 6px 8px; }
+ .prazno { color:#94a3b8; font-style:italic; }
 </style>
 </head>
 <body>
-<h1>⚽ Tiketi ZA IGRU — {dan} ({broj_tiketa})</h1>
-<table>
+<h1>⭐ Najbolji tip — {dan}</h1>
+<table class="t1">
 <tr><th>Utakmica</th><th>Tip</th><th>Kvota</th><th>Model</th><th>Value</th><th></th></tr>
-{tiketi}
+{top1}
 </table>
 
-<h2>📊 Statistika ({zatvoreno} tiketa razreseno)</h2>
+<h2>🥈 Sljedeća dva</h2>
+<table class="t2">
+<tr><th>Utakmica</th><th>Tip</th><th>Kvota</th><th>Model</th><th>Value</th><th></th></tr>
+{top23}
+</table>
+
+<h2>Ostali tiketi ({broj_ostalo})</h2>
 <table>
+<tr><th>Utakmica</th><th>Tip</th><th>Kvota</th><th>Model</th><th>Value</th><th></th></tr>
+{ostali}
+</table>
+
+<h2>📊 Statistika — najbolji tip</h2>
+<table class="stat">
+<tr><th>Tiketa</th><th>Pogodaka</th><th>Promasaja</th><th>Procenat</th><th>Profit</th><th>ROI</th></tr>
+{stat_top1}
+</table>
+
+<h2>📊 Statistika — sljedeća dva</h2>
+<table class="stat">
+<tr><th>Tiketa</th><th>Pogodaka</th><th>Promasaja</th><th>Procenat</th><th>Profit</th><th>ROI</th></tr>
+{stat_top23}
+</table>
+
+<h2>📊 Statistika — ukupno ({zatvoreno} razreseno)</h2>
+<table class="stat">
 <tr><th>Tiketa</th><th>Pogodaka</th><th>Promasaja</th><th>Procenat</th><th>Profit (uniti)</th><th>ROI</th></tr>
 {ukupno}
 </table>
-<table>
+<table class="stat">
 <tr><th>Tip</th><th>Tiketa</th><th>Pogodaka</th><th>Procenat</th><th>Profit</th><th>ROI</th></tr>
 {po_tipu}
 </table>
@@ -72,7 +101,21 @@ def statistika(conn):
         FROM tips WHERE status IN ('WON','LOST')
         GROUP BY tip ORDER BY profit DESC
     """).fetchall()
-    return uk, po_tipu
+    po_klasi = conn.execute("""
+        SELECT klasa, COUNT(*) n,
+               SUM(CASE WHEN status='WON' THEN 1 ELSE 0 END) won,
+               SUM(CASE WHEN status IN ('WON','LOST') THEN profit ELSE 0 END) profit
+        FROM (
+            SELECT status, profit,
+                   CASE WHEN ROW_NUMBER() OVER (PARTITION BY datum ORDER BY value DESC) = 1 THEN 'TOP1'
+                        WHEN ROW_NUMBER() OVER (PARTITION BY datum ORDER BY value DESC) <= 3 THEN 'TOP23'
+                        ELSE 'OSTALI' END AS klasa
+            FROM tips
+            WHERE status IN ('WON','LOST')
+        )
+        GROUP BY klasa
+    """).fetchall()
+    return uk, po_tipu, {r["klasa"]: r for r in po_klasi}
 
 
 def svi_podaci():
@@ -102,23 +145,43 @@ def svi_podaci():
         mecevi.append(f"<tr><td style='color:#94a3b8;font-size:12px'>{u['liga']}</td>"
                       f"<td class='ime'>{ime}</td>{celije}</tr>")
 
-    uk, po_tipu = statistika(conn)
+    uk, po_tipu, po_klasi = statistika(conn)
     conn.close()
-    return tiketi, mecevi, uk, po_tipu
+    return tiketi, mecevi, uk, po_tipu, po_klasi
+
+
+def red_tiketa(value, ime, oznaka, kvota, p):
+    return (f"<tr class='tip'><td class='ime'>{ime}</td><td>{oznaka}</td>"
+            f"<td>{kvota:.2f}</td><td>{round(p*100)}%</td>"
+            f"<td class='jac'>{value:.2f}</td><td><span class='oznaka'>ZA IGRU</span></td></tr>")
+
+
+def red_stat(r):
+    if r is None or r["n"] == 0:
+        return "<tr><td colspan='6' class='prazno'>Jos nema razresenih tiketa u ovoj grupi.</td></tr>"
+    p = r["profit"] or 0
+    k = "plus" if p >= 0 else "minus"
+    lost = r["n"] - r["won"]
+    return (f"<tr><td>{r['n']}</td><td>{r['won']}</td><td>{lost}</td>"
+            f"<td>{r['won']/r['n']*100:.0f}%</td>"
+            f"<td class='{k}'>{p:+.1f}</td><td class='{k}'>{p/r['n']*100:+.0f}%</td></tr>")
 
 
 @app.get("/", response_class=HTMLResponse)
 def pocetna():
-    tiketi, mecevi, uk, po_tipu = svi_podaci()
+    tiketi, mecevi, uk, po_tipu, po_klasi = svi_podaci()
     danas = date.today().isoformat()
 
-    redovi_t = ""
-    for value, ime, oznaka, kvota, p in tiketi:
-        redovi_t += (f"<tr class='tip'><td class='ime'>{ime}</td><td>{oznaka}</td>"
-                     f"<td>{kvota:.2f}</td><td>{round(p*100)}%</td>"
-                     f"<td class='jac'>{value:.2f}</td><td><span class='oznaka'>ZA IGRU</span></td></tr>")
-    if not redovi_t:
-        redovi_t = "<tr><td colspan='6'>Danas nema tiketa.</td></tr>"
+    top1 = tiketi[:1]
+    top23 = tiketi[1:3]
+    ostalo = tiketi[3:]
+
+    redovi_1 = "".join(red_tiketa(*t) for t in top1) or \
+        "<tr><td colspan='6' class='prazno'>Danas nema tiketa.</td></tr>"
+    redovi_23 = "".join(red_tiketa(*t) for t in top23) or \
+        "<tr><td colspan='6' class='prazno'>Nema.</td></tr>"
+    redovi_o = "".join(red_tiketa(*t) for t in ostalo) or \
+        "<tr><td colspan='6' class='prazno'>Nema.</td></tr>"
 
     zatvoreno = (uk["won"] or 0) + (uk["lost"] or 0)
     profit = uk["profit"] or 0
@@ -141,13 +204,10 @@ def pocetna():
                      f"<td class='{k}'>{p:+.1f}</td>"
                      f"<td class='{k}'>{p/r['n']*100:+.0f}%</td></tr>")
     if not redovi_p:
-        redovi_p = "<tr><td colspan='6'>Jos nema razresenih tiketa.</td></tr>"
+        redovi_p = "<tr><td colspan='6' class='prazno'>Jos nema razresenih tiketa.</td></tr>"
 
     return (PAGE.replace("{dan}", danas)
-                .replace("{broj_tiketa}", str(len(tiketi)))
-                .replace("{tiketi}", redovi_t)
-                .replace("{zatvoreno}", str(zatvoreno))
-                .replace("{ukupno}", ukupno)
-                .replace("{po_tipu}", redovi_p)
-                .replace("{broj_mec}", str(len(mecevi)))
-                .replace("{mecevi}", "".join(mecevi)))
+                .replace("{top1}", redovi_1)
+                .replace("{top23}", redovi_23)
+                .replace("{broj_ostalo}", str(len(ostalo)))
+                .replace("{ostali}", redovi_o
