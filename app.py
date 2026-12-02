@@ -42,28 +42,28 @@ PAGE = """<!DOCTYPE html>
 {top1}
 </table>
 
-<h2>🥈 Sljedeća dva</h2>
-<table class="t2">
-<tr><th>Utakmica</th><th>Tip</th><th>Kvota</th><th>Model</th><th>Value</th><th></th></tr>
-{top23}
-</table>
-
-<h2>Ostali tiketi ({broj_ostalo})</h2>
-<table>
-<tr><th>Utakmica</th><th>Tip</th><th>Kvota</th><th>Model</th><th>Value</th><th></th></tr>
-{ostali}
-</table>
-
 <h2>📊 Statistika — najbolji tip</h2>
 <table class="stat">
 <tr><th>Tiketa</th><th>Pogodaka</th><th>Promasaja</th><th>Procenat</th><th>Profit</th><th>ROI</th></tr>
 {stat_top1}
 </table>
 
+<h2>🥈 Sljedeća dva</h2>
+<table class="t2">
+<tr><th>Utakmica</th><th>Tip</th><th>Kvota</th><th>Model</th><th>Value</th><th></th></tr>
+{top23}
+</table>
+
 <h2>📊 Statistika — sljedeća dva</h2>
 <table class="stat">
 <tr><th>Tiketa</th><th>Pogodaka</th><th>Promasaja</th><th>Procenat</th><th>Profit</th><th>ROI</th></tr>
 {stat_top23}
+</table>
+
+<h2>Ostali tiketi ({broj_ostalo})</h2>
+<table>
+<tr><th>Utakmica</th><th>Tip</th><th>Kvota</th><th>Model</th><th>Value</th><th></th></tr>
+{ostali}
 </table>
 
 <h2>📊 Statistika — ukupno ({zatvoreno} razreseno)</h2>
